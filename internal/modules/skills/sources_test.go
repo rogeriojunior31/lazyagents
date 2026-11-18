@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -255,7 +256,12 @@ func TestRepositoryScopedMarketplaceAndSymlinkEscape(t *testing.T) {
 	}
 	external := t.TempDir()
 	writeSkill(t, external, "secret", validMD("secret", "outside"))
-	mustSymlink(t, external, filepath.Join(repo, "escape"))
+	if err := os.Symlink(external, filepath.Join(repo, "escape")); err != nil {
+		if runtime.GOOS == "windows" {
+			t.Skipf("creating a Git symlink fixture requires Windows symlink permissions: %v", err)
+		}
+		t.Fatal(err)
+	}
 	git("add", ".")
 	git("commit", "-m", "external symlink")
 	r.Subdir = "escape"

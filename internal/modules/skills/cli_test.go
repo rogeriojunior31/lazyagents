@@ -303,8 +303,12 @@ func TestCLIDoctorBrokenSymlink(t *testing.T) {
 	svc, agents := testSkillSvc(t)
 	// broken symlink in the agent dir
 	managed := agents[0].ManagedDir
-	os.MkdirAll(managed, 0o755)
-	os.Symlink("/nonexistent/path/skill", filepath.Join(managed, "broken"))
+	if err := os.MkdirAll(managed, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := createSkillLink(filepath.Join(t.TempDir(), "missing"), filepath.Join(managed, "broken")); err != nil {
+		t.Fatal(err)
+	}
 
 	stdout, _, _ := run(t, []string{"doctor"}, svc, agents)
 	if !strings.Contains(stdout, "broken symlink") {
@@ -366,7 +370,7 @@ func TestDisableAllSharedDir(t *testing.T) {
 	if err := os.MkdirAll(shared, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(filepath.Join(svc.Paths().LibraryDir(), "sk"), filepath.Join(shared, "sk")); err != nil {
+	if err := createSkillLink(filepath.Join(svc.Paths().LibraryDir(), "sk"), filepath.Join(shared, "sk")); err != nil {
 		t.Fatal(err)
 	}
 	agents := []agent.Agent{
@@ -459,7 +463,7 @@ func TestCLIInstallAll(t *testing.T) {
 		t.Errorf("install --all output: %q", stdout)
 	}
 	link := filepath.Join(agents[0].ManagedDir, "one")
-	if fi, err := os.Lstat(link); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+	if _, err := os.Readlink(link); err != nil {
 		t.Errorf("--all should link the skill into the agent: %v", err)
 	}
 }

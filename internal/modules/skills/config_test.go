@@ -89,7 +89,10 @@ func physical(t *testing.T, path string) string {
 	t.Helper()
 	resolved, err := filepath.EvalSymlinks(path)
 	if err != nil {
-		t.Fatal(err)
+		resolved, err = filepath.Abs(path)
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 	return resolved
 }

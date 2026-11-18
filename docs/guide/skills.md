@@ -10,7 +10,7 @@ A skill is a folder with a `SKILL.md`: instructions an agent loads when the task
 
 **Library.** The folder where lazyagents keeps the skills it manages: `~/.local/share/lazyagents/skills/` by default, or `libraryDir` in `config.yaml` (see [Configuration](#configuration)). Each skill is one subfolder, named after the skill.
 
-**Activation is a symlink.** Enabling a skill in an agent creates a symlink `<agent skills dir>/<skill> → <library>/<skill>`. Disabling removes that symlink and nothing else. Since the agent reads the library folder through the link, editing or updating a skill applies to every agent at once. Where each agent reads its skills is in the [agent reference](../reference/agents.md#skills).
+**Activation creates a directory link.** Enabling a skill in an agent links `<agent skills dir>/<skill> → <library>/<skill>` using a junction on Windows or a symlink on other platforms. Disabling removes the link. Since the agent reads the library folder through the link, editing or updating a skill applies to every agent at once. Where each agent reads its skills is in the [agent reference](../reference/agents.md#skills).
 
 **Local skills.** A skill that lives in an agent's directory as a real folder, or as a symlink created by another tool, is *local*: lazyagents shows it, but never deletes or disables it. To manage it, *adopt* it into the library (see [Adopt local skills](#adopt-local-skills)).
 
@@ -243,7 +243,7 @@ Git clones and extracted zips go to temporary folders. Install removes them afte
 
 - Linked hook manifests are skipped during source discovery, so commands are never read through a manifest outside the copied tree.
 - Symlinks inside a skill folder are not copied on install, adopt or migrate, so a skill cannot pull in files from outside its folder. Zip entries that are symlinks or escape the archive root are skipped, and a zip over the limits fails the install before anything reaches the library: an entry over 64 MB, more than 512 MB uncompressed in total, or more than 10,000 entries.
-- Enabling uses symlinks. On Windows, creating them may need Developer Mode or administrator rights.
+- Windows creates directory junctions for skill activation on local NTFS drives, with ordinary write access to the agent's skills directory. Existing symlinks are still recognized.
 - Hermes Agent's per-project skill dirs (`<project>/.hermes/skills`, after `hermes skills trust`) are not read; its `external_dirs` are.
 - Skills bundled inside Claude Code plugins are not managed.
 - The TUI does not watch the filesystem: press `r` after changing skill folders by hand.

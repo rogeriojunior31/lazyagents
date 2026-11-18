@@ -40,12 +40,12 @@ func byDirMap(skills []Skill) map[string]Skill {
 	return m
 }
 
-func mustSymlink(t *testing.T, oldname, newname string) {
+func mustSkillLink(t *testing.T, oldname, newname string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(newname), 0o755); err != nil {
 		t.Fatalf("creating parent dir of %s: %v", newname, err)
 	}
-	if err := os.Symlink(oldname, newname); err != nil {
+	if err := createSkillLink(oldname, newname); err != nil {
 		t.Fatalf("symlink %s -> %s: %v", newname, oldname, err)
 	}
 }
@@ -124,12 +124,12 @@ func TestScan(t *testing.T) {
 	// real dir in the agent → Local
 	writeSkill(t, managed, "local-sk", validMD("local-sk", "local"))
 	// managed symlink (ManagedDir → library) → Managed
-	mustSymlink(t, filepath.Join(lib, "alpha"), filepath.Join(managed, "alpha"))
+	mustSkillLink(t, filepath.Join(lib, "alpha"), filepath.Join(managed, "alpha"))
 	// third-party symlink (outside the library) → Local
 	foreign := writeSkill(t, filepath.Join(paths.Home, "elsewhere"), "foreign", validMD("foreign", "from elsewhere"))
-	mustSymlink(t, foreign, filepath.Join(managed, "foreign"))
+	mustSkillLink(t, foreign, filepath.Join(managed, "foreign"))
 	// library symlink in a second, shared ReadDir → On without Managed
-	mustSymlink(t, filepath.Join(lib, "beta"), filepath.Join(shared, "beta"))
+	mustSkillLink(t, filepath.Join(lib, "beta"), filepath.Join(shared, "beta"))
 
 	agents := []agent.Agent{
 		{ID: "ag1", Name: "Ag1", Short: "1", Installed: true, ManagedDir: managed, ReadDirs: []string{managed, shared}},

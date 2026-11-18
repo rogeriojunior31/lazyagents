@@ -140,7 +140,7 @@ func TestBatchPartialRetryKeepsSuccessfulPairsAndForeignContent(t *testing.T) {
 	}
 	localPath := writeSkill(t, b.ManagedDir, "one", validMD("one", "local"))
 	foreignPath := writeSkill(t, t.TempDir(), "two", validMD("two", "foreign"))
-	mustSymlink(t, foreignPath, filepath.Join(b.ManagedDir, "two"))
+	mustSkillLink(t, foreignPath, filepath.Join(b.ManagedDir, "two"))
 	if err := os.MkdirAll(filepath.Dir(c.ManagedDir), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +243,7 @@ func TestBatchUpdatesPreserveEditsAndReviewedSource(t *testing.T) {
 	}
 	// Outside-library rows and symlink library entries never become writable.
 	local := writeSkill(t, t.TempDir(), "external", validMD("external", "foreign"))
-	mustSymlink(t, local, filepath.Join(p.LibraryDir(), "external"))
+	mustSkillLink(t, local, filepath.Join(p.LibraryDir(), "external"))
 	for _, action := range []batchAction{batchEnable, batchDisable, batchUpdate, batchRemove} {
 		p := skillBatch{action: action, ids: []string{"a"}, skills: []Skill{scanOne(t, svc, nil, "external")}}
 		if r := svc.runBatch(p, nil); len(r.Targets) != 1 || r.Targets[0].Outcome != core.Skipped {

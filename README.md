@@ -134,7 +134,7 @@ The [key reference](docs/reference/keys.md) covers actions by context. The [CLI]
 
 Claude Code, Codex, Gemini CLI, OpenCode, Pi, Crush and Hermes Agent have different capabilities. Check the [generated matrix and verified versions](docs/reference/agents.md) before relying on a specific feature. Hermes provides skills; Claude Desktop appears in detection only.
 
-Skill activation uses symlinks; Windows requires the corresponding permission. Agent configuration writes have backups and review; previews hide secrets. Subscription limits can query the network when requested. See [Safety and data](docs/safety.md) and [Recovery](docs/guide/recovery.md).
+Skill activation uses directory junctions on Windows and symlinks on other platforms. Junctions work on local NTFS directories without administrator rights or Developer Mode. Agent configuration writes have backups and review; previews hide secrets. Subscription limits can query the network when requested. See [Safety and data](docs/safety.md) and [Recovery](docs/guide/recovery.md).
 
 The project is pre-1.0. Commands and formats may change between minor versions; see the [CHANGELOG](CHANGELOG.md).
 

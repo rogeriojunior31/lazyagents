@@ -189,7 +189,7 @@ func TestAdopt(t *testing.T) {
 	}
 	// a third-party symlink source is refused
 	foreign := writeSkill(t, t.TempDir(), "foreign", validMD("foreign", "x"))
-	mustSymlink(t, foreign, filepath.Join(ag.ManagedDir, "foreign"))
+	mustSkillLink(t, foreign, filepath.Join(ag.ManagedDir, "foreign"))
 	al := scanOne(t, svc, agents, "foreign")
 	if err := svc.Adopt(al, ag); err == nil {
 		t.Fatal("adopting a foreign symlink should fail")
@@ -238,7 +238,7 @@ func TestAdoptAll(t *testing.T) {
 
 	// one failure does not stop the rest: a foreign symlink next to a valid local
 	foreign := writeSkill(t, t.TempDir(), "foreign", validMD("foreign", "x"))
-	mustSymlink(t, foreign, filepath.Join(ag.ManagedDir, "foreign"))
+	mustSkillLink(t, foreign, filepath.Join(ag.ManagedDir, "foreign"))
 	writeSkill(t, ag.ManagedDir, "local-three", validMD("local-three", "d4"))
 	skills, err = svc.Scan(agents)
 	if err != nil {
@@ -268,7 +268,7 @@ func TestRemove(t *testing.T) {
 	// a third-party symlink with the same name must not be removed
 	foreign := writeSkill(t, t.TempDir(), "sk", validMD("sk", "from elsewhere"))
 	foreignLink := filepath.Join(p.Home, ".gemini", "skills", "sk")
-	mustSymlink(t, foreign, foreignLink)
+	mustSkillLink(t, foreign, foreignLink)
 	third := testAgent(p.Home, "gemini-cli", ".gemini/skills")
 	all := []agent.Agent{ag, other, third}
 
@@ -479,7 +479,7 @@ func TestSharedDirLegacyLinkSplits(t *testing.T) {
 	if err := os.MkdirAll(shared, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(filepath.Join(p.LibraryDir(), "sk"), filepath.Join(shared, "sk")); err != nil {
+	if err := createSkillLink(filepath.Join(p.LibraryDir(), "sk"), filepath.Join(shared, "sk")); err != nil {
 		t.Fatal(err)
 	}
 	if err := svc.Disable(scanOne(t, svc, agents, "sk"), agents[3], agents); err != nil {

@@ -448,7 +448,7 @@ func TestReviewedBulkSkipsIneligibleEntries(t *testing.T) {
 			t.Fatal(err)
 		}
 		outside := t.TempDir()
-		mustSymlink(t, outside, lib)
+		mustSkillLink(t, outside, lib)
 		review, err := svc.ReviewUpdates(context.Background(), skills[:1], nil)
 		if err != nil {
 			t.Fatal(err)

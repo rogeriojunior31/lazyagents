@@ -326,7 +326,7 @@ func (s *Service) place(sk Skill, want map[string]bool, agents []agent.Agent, re
 			fail(path, err)
 			continue
 		}
-		if err := os.Symlink(src, path); err != nil {
+		if err := createSkillLink(src, path); err != nil {
 			fail(path, err)
 		}
 	}
@@ -372,10 +372,22 @@ func (s *Service) adopt(sk Skill, ag agent.Agent) error {
 		return fmt.Errorf("adopting %s: %w in the library", sk.Dir, ErrSkillExists)
 	}
 	src := filepath.Join(st.Via, sk.Dir)
-	if info, err := os.Lstat(src); err != nil || info.Mode()&os.ModeSymlink != 0 {
-		return fmt.Errorf("adopting %s: source is a third-party symlink — manage it with the tool that created it", sk.Dir)
+	if info, err := os.Lstat(src); err != nil || !info.IsDir() {
+		return fmt.Errorf("adopting %s: source must be a local skill directory", sk.Dir)
 	}
 	dst := filepath.Join(s.paths.LibraryDir(), sk.Dir)
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return fmt.Errorf("adopting %s: %w", sk.Dir, err)
+	}
+	if err := os.Mkdir(dst, 0o755); err != nil {
+		return fmt.Errorf("adopting %s: %w", sk.Dir, err)
+	}
+	keepCopy := false
+	defer func() {
+		if !keepCopy {
+			_ = os.RemoveAll(dst)
+		}
+	}()
 	if err := copyDir(src, dst); err != nil {
 		return fmt.Errorf("adopting %s: %w", sk.Dir, err)
 	}
@@ -385,11 +397,25 @@ func (s *Service) adopt(sk Skill, ag agent.Agent) error {
 	if err := s.backupDir(src, sk.Dir); err != nil {
 		return fmt.Errorf("adopting %s (backup): %w", sk.Dir, err)
 	}
-	if err := os.RemoveAll(src); err != nil {
+	staging, err := os.MkdirTemp(filepath.Dir(src), ".lazyagents-adopt-")
+	if err != nil {
 		return fmt.Errorf("adopting %s: %w", sk.Dir, err)
 	}
-	if err := os.Symlink(dst, src); err != nil {
-		return fmt.Errorf("adopting %s (symlink back): %w", sk.Dir, err)
+	defer os.Remove(staging)
+	original := filepath.Join(staging, "original")
+	if err := os.Rename(src, original); err != nil {
+		return fmt.Errorf("adopting %s: %w", sk.Dir, err)
+	}
+	if err := createSkillLink(dst, src); err != nil {
+		if restoreErr := os.Rename(original, src); restoreErr != nil {
+			keepCopy = true
+			return errors.Join(err, fmt.Errorf("restoring original skill from %s: %w", original, restoreErr))
+		}
+		return fmt.Errorf("adopting %s (link back): %w", sk.Dir, err)
+	}
+	keepCopy = true
+	if err := os.RemoveAll(original); err != nil {
+		return fmt.Errorf("skill adopted, but could not clean up original at %s: %w", original, err)
 	}
 	return nil
 }
@@ -449,12 +475,14 @@ func (s *Service) remove(sk Skill, agents []agent.Agent) error {
 				errs = append(errs, fmt.Errorf("inspecting link in %s: %w", dir, err))
 				continue
 			}
-			if info.Mode()&os.ModeSymlink == 0 {
+			if info.Mode()&(os.ModeSymlink|os.ModeIrregular) == 0 {
 				continue
 			}
 			resolved, err := os.Readlink(target)
 			if err != nil {
-				errs = append(errs, fmt.Errorf("reading link in %s: %w", dir, err))
+				if info.Mode()&os.ModeSymlink != 0 {
+					errs = append(errs, fmt.Errorf("reading link in %s: %w", dir, err))
+				}
 				continue
 			}
 			if !filepath.IsAbs(resolved) {
@@ -939,26 +967,35 @@ func (s *Service) MigrateLibrary(newDir string, agents []agent.Agent) error {
 		return fmt.Errorf("libraries overlap after resolving symlinks")
 	}
 	var copied []string
-	type linkChange struct{ path, target string }
+	type linkChange struct {
+		path, staged string
+		created      bool
+	}
 	var links []linkChange
 	committed := false
 	defer func() {
-		if committed {
-			return
-		}
 		// If a link cannot be restored, keep the copy too so it stays valid.
 		rollbackOK := true
 		for i := len(links) - 1; i >= 0; i-- {
 			l := links[i]
-			if err := os.Remove(l.path); err != nil && !os.IsNotExist(err) {
+			if committed {
+				_ = os.Remove(l.staged)
+				_ = os.Remove(filepath.Dir(l.staged))
+				continue
+			}
+			if l.created {
+				if err := os.Remove(l.path); err != nil && !os.IsNotExist(err) {
+					rollbackOK = false
+					continue
+				}
+			}
+			if err := os.Rename(l.staged, l.path); err != nil {
 				rollbackOK = false
 				continue
 			}
-			if err := os.Symlink(l.target, l.path); err != nil {
-				rollbackOK = false
-			}
+			_ = os.Remove(filepath.Dir(l.staged))
 		}
-		if rollbackOK {
+		if !committed && rollbackOK {
 			for _, name := range copied {
 				_ = os.RemoveAll(filepath.Join(newDir, name))
 			}
@@ -1003,13 +1040,20 @@ func (s *Service) MigrateLibrary(newDir string, agents []agent.Agent) error {
 			if filepath.Clean(resolved) != filepath.Join(oldDir, name) {
 				continue
 			}
-			if err := os.Remove(path); err != nil {
+			staging, err := os.MkdirTemp(dir, ".lazyagents-migrate-")
+			if err != nil {
 				return err
 			}
-			links = append(links, linkChange{path, target})
-			if err := os.Symlink(filepath.Join(newDir, name), path); err != nil {
+			staged := filepath.Join(staging, "original")
+			if err := os.Rename(path, staged); err != nil {
+				_ = os.Remove(staging)
 				return err
 			}
+			links = append(links, linkChange{path: path, staged: staged})
+			if err := createSkillLink(filepath.Join(newDir, name), path); err != nil {
+				return err
+			}
+			links[len(links)-1].created = true
 		}
 	}
 	cfg.LibraryDir = newDir

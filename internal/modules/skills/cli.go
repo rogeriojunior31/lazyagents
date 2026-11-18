@@ -632,8 +632,7 @@ func checks(svc *Service) []cli.Check {
 							continue
 						}
 						seen[path] = true
-						info, err := os.Lstat(path)
-						if err != nil || info.Mode()&os.ModeSymlink == 0 {
+						if _, err := os.Readlink(path); err != nil {
 							continue
 						}
 						if _, err := os.Stat(path); os.IsNotExist(err) {
