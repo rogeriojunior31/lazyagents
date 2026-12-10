@@ -1,5 +1,5 @@
 # Skills
-<!-- source: 716ec53f6f89 -->
+<!-- source: d39104d846da -->
 
 Uma skill é uma pasta com um `SKILL.md`: instruções que um agente carrega quando a tarefa corresponde à descrição. Cada agente lê skills do próprio diretório, por isso a mesma skill costuma acabar copiada em vários lugares. O lazyagents mantém uma única cópia numa biblioteca central e a disponibiliza aos agentes por links simbólicos. Você instala e atualiza uma vez e escolhe em quais agentes ativar. A aba Skills mostra uma matriz de skill × agente; as mesmas operações estão disponíveis na CLI.
 
@@ -13,7 +13,7 @@ Uma skill é uma pasta com um `SKILL.md`: instruções que um agente carrega qua
 
 **Biblioteca.** Pasta das skills gerenciadas pelo lazyagents: `~/.local/share/lazyagents/skills/` por padrão, ou `libraryDir` em `config.yaml` ([Configuração](#configuration)). Cada skill ocupa uma subpasta com seu nome.
 
-**Ativação por link simbólico.** Ativar cria `<diretório de skills do agente>/<skill> → <biblioteca>/<skill>`. Desativar remove apenas esse link. Como o agente lê a pasta da biblioteca, editar ou atualizar uma skill vale para todos os agentes ao mesmo tempo. Os diretórios lidos por cada agente estão na [referência dos agentes](../reference/agents.md#skills).
+**Ativação cria um link de diretório.** Ativar liga `<diretório de skills do agente>/<skill> → <biblioteca>/<skill>` usando uma junction no Windows ou um link simbólico nas outras plataformas. Desativar remove o link. Como o agente lê a pasta da biblioteca, editar ou atualizar uma skill vale para todos os agentes ao mesmo tempo. Os diretórios lidos por cada agente estão na [referência dos agentes](../reference/agents.md#skills).
 
 **Skills locais.** Uma pasta real no diretório de um agente, ou um link criado por outra ferramenta, é uma skill *local*. O lazyagents a mostra, mas nunca a apaga nem desativa. Para gerenciá-la, *incorpore-a* à biblioteca ([Incorporar skills locais](#adopt-local-skills)).
 
@@ -275,7 +275,7 @@ Clones Git e ZIPs extraídos usam pastas temporárias. A instalação as remove 
 
 - Links simbólicos dentro de uma skill não são copiados na instalação, incorporação ou migração; uma skill não pode importar arquivos externos à própria pasta. Entradas de ZIP que são links ou escapam da raiz são ignoradas. Um ZIP acima dos limites falha antes de chegar à biblioteca: entrada maior que 64 MB, mais de 512 MB descompactados no total ou mais de 10.000 entradas.
 - Manifests de hooks que são links são ignorados na descoberta da origem, impedindo a leitura de comandos por um manifest externo à árvore copiada.
-- A ativação usa links simbólicos. No Windows, pode exigir Modo de Desenvolvedor ou direitos de administrador.
+- No Windows, a ativação cria junctions de diretório em unidades NTFS locais, bastando permissão comum de escrita no diretório de skills do agente. Links simbólicos já existentes continuam sendo reconhecidos.
 - Os diretórios de skills por projeto do Hermes Agent (`<projeto>/.hermes/skills`, após `hermes skills trust`) não são lidos; `external_dirs` são.
 - Skills incluídas em plugins do Claude Code não são gerenciadas.
 - A TUI não monitora o sistema de arquivos: pressione `r` após mudanças manuais.
